@@ -49,6 +49,20 @@ input[type=range]{width:100%}
 #log{max-height:200px;overflow:auto;font-size:14px;padding-left:18px;margin:0}
 .mute{color:var(--mute);font-size:14px}
 #err{color:#ff8a8a;font-weight:700}
+.roles{display:grid;gap:12px;max-width:620px;margin:8px auto}
+.roles button{min-height:96px;font-size:20px;text-align:left;padding:14px 18px;display:grid;gap:4px}
+.roles small{font-weight:400;font-size:14px;opacity:.85}
+#camScreen .card{max-width:620px;margin:0 auto;text-align:center}
+#code{font-family:Anton,Impact,sans-serif;font-size:64px;letter-spacing:.12em;line-height:1.1}
+#qr{display:inline-block;background:#fff;padding:10px;border-radius:12px;margin:6px 0}
+#qr img,#qr canvas{display:block}
+#camPrev{width:100%;max-width:420px;border-radius:12px;background:#000;display:block;margin:8px auto}
+#camState{font-weight:700;font-size:18px}
+#hint{font-size:24px;font-weight:800;line-height:1.25;margin:4px 0}
+.quick button{padding:0 4px}
+#conn{font-weight:700;margin:6px 0}
+#game.on .vcard{order:2}
+.off{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -56,7 +70,27 @@ input[type=range]{width:100%}
 <header><h1>Freccette urlanti · live</h1></header>
 <main>
 
-<section id="setup" class="grid">
+<section id="home">
+  <div class="roles">
+    <button class="red" data-role="cam">📷 Questo telefono riprende<small>Lo fissi vicino al bersaglio e non lo tocchi più</small></button>
+    <button data-role="ctl">📋 Questo telefono segna i punti<small>Si collega al telefono che riprende: punteggi, chiusure, correzioni</small></button>
+    <button class="alt" data-role="solo">Un solo telefono<small>Riprende e segna sullo stesso telefono</small></button>
+  </div>
+</section>
+
+<section id="camScreen" hidden>
+  <div class="card">
+    <h2>Telecamera</h2>
+    <p id="camState">Accendo la fotocamera…</p>
+    <video id="camPrev" playsinline muted autoplay></video>
+    <p>Sull'altro telefono apri questa pagina, scegli <b>Questo telefono segna i punti</b> e scrivi il codice, oppure inquadra il QR con la fotocamera:</p>
+    <div id="code">·····</div>
+    <div id="qr"></div>
+    <p class="mute">Poi lascia questo telefono fermo e in carica: lo schermo resta acceso da solo e non serve più toccarlo.</p>
+  </div>
+</section>
+
+<section id="setup" class="grid" hidden>
   <div class="card">
     <h2>Nuova partita</h2>
     <label>Tipo di partita</label>
@@ -72,19 +106,25 @@ input[type=range]{width:100%}
     <div class="row"><select id="voicePick" style="flex:1"><option value="">Voce italiana del telefono</option></select><button class="alt" id="voiceTest">Prova</button></div>
   </div>
   <div class="card">
-    <h2>Telefono</h2>
-    <p class="mute" style="margin:0">Fissa il telefono vicino al bersaglio (su un treppiede o attaccato al muro), un po' di lato o sotto, così il giocatore non copre la vista. Non deve muoversi durante la partita.</p>
-    <label>Dov'è il telefono rispetto al bersaglio?</label>
+    <h2>Telecamera</h2>
+    <div id="codeBox" hidden>
+      <label for="codeIn">Codice del telefono che riprende</label>
+      <input type="text" id="codeIn" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" placeholder="es. K7PXA">
+    </div>
+    <p class="mute" style="margin:12px 0 0">Il telefono che riprende va fissato vicino al bersaglio (treppiede o supporto al muro), un po' di lato o sotto, così chi tira non copre la vista. Non deve muoversi durante la partita.</p>
+    <label>Dov'è il telefono che riprende, rispetto al bersaglio?</label>
     <div class="seg" id="camSeg"><button data-v="below" aria-pressed="true">Sotto</button><button data-v="above">Sopra</button><button data-v="left">A sinistra</button><button data-v="right">A destra</button><button data-v="front">Davanti</button></div>
     <div class="row" style="margin-top:18px">
       <button class="red" id="start" style="flex:1">Accendi la fotocamera</button>
+      <button class="alt" id="backHome">Indietro</button>
     </div>
     <p id="err"></p>
   </div>
 </section>
 
 <section id="game" class="grid" hidden>
-  <div class="card">
+  <div class="card vcard">
+    <p id="conn" hidden></p>
     <canvas id="view"></canvas>
     <div id="calBox">
       <p id="calTip"></p>
@@ -95,6 +135,7 @@ input[type=range]{width:100%}
       <summary>Regolazioni rilevamento</summary>
       <label for="sens">Sensibilità (più a destra = vede cambiamenti più piccoli)</label>
       <input type="range" id="sens" min="10" max="60" value="30">
+      <div id="zoomBox" hidden><label for="zoom">Zoom della telecamera (dopo averlo cambiato si ricalibra)</label><input type="range" id="zoom"></div>
       <label class="row" style="font-weight:400"><input type="checkbox" id="dbg"> Mostra cosa sta cambiando (in rosso)</label>
       <div class="row" style="margin-top:8px"><button class="alt" id="calAgain">Ricalibra</button><button class="alt" id="resetRef">Il bersaglio è pulito: azzera</button></div>
     </details>
@@ -104,7 +145,7 @@ input[type=range]{width:100%}
     <div class="card">
       <div class="row" style="justify-content:space-between"><h2 id="turnTitle"></h2><span class="mute" id="modeTag"></span></div>
       <div class="darts" id="darts"><div></div><div></div><div></div></div>
-      <div class="mute" id="hint"></div>
+      <div id="hint"></div>
       <div class="quick">
         <button class="alt" data-q="0">Fuori</button><button class="alt" data-q="25">25</button><button class="alt" data-q="50">Bull</button><button class="alt" id="undo">Annulla</button>
       </div>
@@ -120,8 +161,10 @@ input[type=range]{width:100%}
 </section>
 </main>
 
-<video id="vid" playsinline muted hidden></video>
+<video id="vid" class="off" playsinline muted autoplay></video>
 <canvas id="work" hidden></canvas>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
 <script>
 {
@@ -319,23 +362,37 @@ document.addEventListener('visibilitychange',async()=>{if(document.visibilitySta
 
 function sizeUp(){
   const vw=vid.videoWidth,vh=vid.videoHeight;if(!vw)return false;
-  const k=480/Math.max(vw,vh),w=Math.round(vw*k),h=Math.round(vh*k);
+  const k=Math.min(1,960/Math.max(vw,vh)),w=Math.round(vw*k),h=Math.round(vh*k);
   if(w===pW&&h===pH)return true;
+  const ow=pW,oh=pH;
   pW=w;pH=h;N=w*h;work.width=w;work.height=h;view.width=w*2;view.height=h*2;
-  gray=new Uint8Array(N*3);prev=new Uint8Array(N*3);ref=null;
-  const saved=loadCal();if(saved)applyCal(saved);else beginCal();
+  gray=new Uint8Array(N*3);prev=new Uint8Array(N*3);ref=null;moving=false;still=0;dbgMask=null;
+  if(calNorm&&Math.abs(ow/oh-w/h)<0.03){ // stream resolution changed mid-game: keep calibration and known darts
+    turnBlobs=turnBlobs.map(b=>remapBlob(b,ow,oh));oldBlobs=oldBlobs.map(b=>remapBlob(b,ow,oh));
+    applyNorm(calNorm,true);
+  }else{turnBlobs=[];oldBlobs=[];const s=loadCal();if(s)applyNorm(s,false);else beginCal()}
   return true;
 }
-function loadCal(){try{const c=JSON.parse(localStorage.getItem(KEY+'-cal'));return c&&c.w===pW&&c.h===pH?c.pts:null}catch(e){return null}}
-function beginCal(){calPts=[];calibrated=false;H=Hi=null;maskIdx=null;playing=false;$('#calBox').hidden=false;$('#calOk').hidden=true;$('#calTip').textContent=CAL_TXT[0];}
-function applyCal(pts){
+function remapBlob(b,ow,oh){
+  const sx=pW/ow,sy=pH/oh,seen=new Set(),idx=[],col=[];
+  for(let j=0;j<b.idx.length;j++){const i=b.idx[j],x=Math.min(pW-1,Math.round((i%ow)*sx)),y=Math.min(pH-1,Math.round(((i/ow)|0)*sy)),k=y*pW+x;
+    if(!seen.has(k)){seen.add(k);idx.push(k);col.push(b.col[j*3],b.col[j*3+1],b.col[j*3+2])}}
+  return{idx:Int32Array.from(idx),col:Uint8Array.from(col)};
+}
+let calNorm=null;
+function loadCal(){try{const c=JSON.parse(localStorage.getItem(KEY+'-cal2'));return c&&Math.abs(c.a-pW/pH)<0.03?c.pts:null}catch(e){return null}}
+function beginCal(){calNorm=null;calPts=[];calibrated=false;H=Hi=null;maskIdx=null;playing=false;$('#game').classList.remove('on');$('#calBox').hidden=false;$('#calOk').hidden=true;$('#calTip').textContent=CAL_TXT[0];}
+function applyNorm(norm,silent){
+  calNorm=norm;
+  const pts=norm.map(([a,b])=>[a*pW,b*pH]);
   calPts=pts;H=solveH(pts,CAL_BOARD);Hi=solveH(CAL_BOARD,pts);
   bx=new Float32Array(N);by=new Float32Array(N);const idx=[];
   for(let y=0;y<pH;y++)for(let x=0;x<pW;x++){const i=y*pW+x,[u,v]=ap(H,x,y);bx[i]=u;by[i]=v;if(Math.hypot(u,v)<185)idx.push(i)}
   maskIdx=Int32Array.from(idx);
   rpx=Math.hypot(pts[0][0]-pts[2][0],pts[0][1]-pts[2][1])/2;
   calibrated=true;ref=null;
-  try{localStorage.setItem(KEY+'-cal',JSON.stringify({w:pW,h:pH,pts}))}catch(e){}
+  try{localStorage.setItem(KEY+'-cal2',JSON.stringify({a:pW/pH,pts:norm}))}catch(e){}
+  if(silent)return;
   $('#calTip').textContent='Controlla: gli anelli disegnati devono stare sopra quelli veri. Se combaciano, si gioca.';
   $('#calOk').hidden=false;$('#calBox').hidden=false;
 }
@@ -343,7 +400,7 @@ view.addEventListener('click',e=>{
   if(calibrated||!pW)return;
   const r=view.getBoundingClientRect();
   calPts.push([(e.clientX-r.left)/r.width*pW,(e.clientY-r.top)/r.height*pH]);
-  if(calPts.length<4)$('#calTip').textContent=CAL_TXT[calPts.length];else applyCal(calPts);
+  if(calPts.length<4)$('#calTip').textContent=CAL_TXT[calPts.length];else applyNorm(calPts.map(([x,y])=>[x/pW,y/pH]),false);
 });
 
 const cdiff=(a,b,i)=>{const k=i*3;return Math.max(Math.abs(a[k]-b[k]),Math.abs(a[k+1]-b[k+1]),Math.abs(a[k+2]-b[k+2]))};
@@ -357,18 +414,34 @@ function process(){
   const thr=sensThr(),minA=Math.max(10,rpx*rpx*0.0018);
   let motion=0;for(const i of maskIdx)if(cdiff(gray,prev,i)>thr)motion++;
   prev.set(gray);
+  // a landing dart moves only a few pixels; a hand pulling darts out moves a big area
+  if(motion>maskIdx.length*0.03)lastHand=performance.now();
   if(motion>minA*0.5){moving=true;still=0;setStatus('movimento…');return}
   if(!moving)return;
   if(++still<4)return;
   moving=false;still=0;
-  analyse(thr,minA);
+  analyse(thr,minA,setup.cam!=='front'&&performance.now()-lastHand<2500);
 }
-function analyse(thr,minA){
+let lastHand=-1e9;
+function analyse(thr,minA,hand){
   const on=new Uint8Array(N);let cnt=0;
   for(const i of maskIdx)if(cdiff(gray,ref,i)>thr){on[i]=1;cnt++}
   dbgMask=on;
+  // a hand at the board mid-turn means the player is pulling the darts: the turn is over
+  if(hand&&G&&!G.over&&G.turn.length){snap();finishTurn('ok')}
   if(cnt>maskIdx.length*0.2){ref=gray.slice();setStatus('qualcosa copriva il bersaglio: riferimento aggiornato');return}
   if(cnt<minA){setStatus('nessuna freccetta nuova');return}
+  if(hand){
+    // removal: known darts whose pixels went back to the colours from before they landed
+    const gone=turnBlobs.concat(oldBlobs).filter(ob=>{let back=0,chg=0;
+      for(let j=0;j<ob.idx.length;j++){const i=ob.idx[j];if(!on[i])continue;chg++;
+        const k=i*3,c=ob.col;if(Math.max(Math.abs(gray[k]-c[j*3]),Math.abs(gray[k+1]-c[j*3+1]),Math.abs(gray[k+2]-c[j*3+2]))<=thr)back++}
+      return chg>ob.idx.length*0.4&&back>chg*0.6});
+    ref=gray.slice();
+    oldBlobs=oldBlobs.filter(b=>!gone.includes(b));turnBlobs=turnBlobs.filter(b=>!gone.includes(b));
+    setStatus(gone.length?'freccette tolte dal bersaglio':'mano davanti al bersaglio: nessun punto segnato');
+    return;
+  }
   // dilate then label
   const dil=new Uint8Array(N);
   for(let y=1;y<pH-1;y++)for(let x=1;x<pW-1;x++){const i=y*pW+x;if(on[i])for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)dil[i+a*pW+b]=1}
@@ -384,19 +457,6 @@ function analyse(thr,minA){
   let best=null;
   if(comps.length){const m=comps[0],D=rpx*0.35;best=[];
     for(const c of comps){const gx=Math.max(0,c.x0-m.x1,m.x0-c.x1),gy=Math.max(0,c.y0-m.y1,m.y0-c.y1);if(Math.hypot(gx,gy)<=D)best.push(...c.px)}}
-  // removal: a known dart's pixels have gone back to the colours from before it landed
-  const gone=turnBlobs.concat(oldBlobs).filter(ob=>{let back=0,chg=0;
-    for(let j=0;j<ob.idx.length;j++){const i=ob.idx[j];if(!on[i])continue;chg++;
-      const k=i*3,c=ob.col;if(Math.max(Math.abs(gray[k]-c[j*3]),Math.abs(gray[k+1]-c[j*3+1]),Math.abs(gray[k+2]-c[j*3+2]))<=thr)back++}
-    return chg>ob.idx.length*0.4&&back>chg*0.6});
-  if(gone.length){
-    ref=gray.slice();
-    oldBlobs=oldBlobs.filter(b=>!gone.includes(b));
-    const fromTurn=turnBlobs.some(b=>gone.includes(b));turnBlobs=turnBlobs.filter(b=>!gone.includes(b));
-    setStatus(gone.length>1?'freccette tolte dal bersaglio':'freccetta tolta dal bersaglio');
-    if(fromTurn&&G&&!G.over&&G.turn.length){snap();finishTurn('ok')}
-    return;
-  }
   const before=ref;ref=gray.slice();
   if(!best||best.length<minA){setStatus('cambiamento troppo piccolo, ignorato');return}
   const blob={idx:Int32Array.from(best),col:new Uint8Array(best.length*3)};
@@ -406,7 +466,7 @@ function analyse(thr,minA){
   // tip = pixels nearest to camera foot (board coords)
   const[fx,fy]=FOOT[setup.cam];
   const arr=best.map(i=>[Math.hypot(bx[i]-fx,by[i]-fy),i]).sort((a,b)=>a[0]-b[0]);
-  const k=Math.max(2,Math.round(arr.length*0.05));let sx=0,sy=0;
+  const k=Math.max(2,Math.round(arr.length*0.015));let sx=0,sy=0;
   for(let j=0;j<k;j++){sx+=bx[arr[j][1]];sy+=by[arr[j][1]]}
   const tx=sx/k,ty=sy/k,dart=hit(tx,ty);dart.x=+tx.toFixed(1);dart.y=+ty.toFixed(1);
   lastTip=[tx,ty];lastTipT=performance.now();
@@ -437,16 +497,111 @@ let ticking=false;
 function startTicking(){if(ticking)return;ticking=true;setInterval(()=>{try{if(sizeUp())process()}catch(e){setStatus('errore: '+e.message)}},100);requestAnimationFrame(loop)}
 
 /* ===== wiring ===== */
+/* ===== roles: camera phone / scoreboard phone / single phone ===== */
+let role='solo',peer=null,conn=null,camStream=null,gen=0,retryT=null,idTries=0;
+const PFX='freccette-urlanti-',ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const genCode=()=>Array.from({length:5},()=>ALPH[Math.floor(Math.random()*ALPH.length)]).join('');
+function showSec(id){for(const s of['home','camScreen','setup','game'])$('#'+s).hidden=s!==id;window.scrollTo(0,0)}
+function chooseRole(r,code){
+  role=r;
+  if(r==='cam'){showSec('camScreen');startCamRole();return}
+  $('#codeBox').hidden=r!=='ctl';
+  $('#start').textContent=r==='ctl'?'Collegati e inizia':'Accendi la fotocamera';
+  if(code)$('#codeIn').value=code;else{try{$('#codeIn').value=localStorage.getItem(KEY+'-code')||''}catch(e){}}
+  showSec('setup');
+}
+document.querySelectorAll('[data-role]').forEach(b=>b.addEventListener('click',()=>chooseRole(b.dataset.role)));
+$('#backHome').addEventListener('click',()=>showSec('home'));
+
+/* camera phone: streams its video to the scoreboard phone */
+async function startCamRole(){
+  const st=$('#camState');
+  if(!window.Peer){st.textContent='Non riesco a caricare il modulo di collegamento: controlla la connessione internet e ricarica la pagina.';return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){st.textContent='Questo browser non dà accesso alla fotocamera. Apri la pagina da https:// con Chrome o Safari.';return}
+  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false})}
+  catch(e){st.textContent='Fotocamera non disponibile: '+(e.message||e.name)+'. Controlla di aver dato il permesso.';return}
+  try{camStream.getVideoTracks()[0].contentHint='detail'}catch(e){}
+  $('#camPrev').srcObject=camStream;$('#camPrev').play().catch(()=>{});
+  try{wakeLock=await navigator.wakeLock.request('screen')}catch(e){}
+  let saved='';try{saved=localStorage.getItem(KEY+'-camcode')||''}catch(e){}
+  openCamPeer(saved||genCode());
+}
+function openCamPeer(code){
+  try{localStorage.setItem(KEY+'-camcode',code)}catch(e){}
+  $('#code').textContent=code;
+  const url=location.origin+location.pathname+'#t-'+code;
+  $('#qr').innerHTML='';$('#qr').hidden=false;
+  try{new QRCode($('#qr'),{text:url,width:200,height:200,correctLevel:QRCode.CorrectLevel.L})}catch(e){$('#qr').hidden=true}
+  $('#camState').textContent='Mi collego…';
+  if(peer)try{peer.destroy()}catch(e){}
+  peer=new Peer(PFX+code);
+  peer.on('open',()=>{idTries=0;$('#camState').textContent='Pronta. In attesa del telefono che segna i punti…'});
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'){ // the same code may still be held for a few seconds after a reload
+      if(++idTries<5){$('#camState').textContent='Riprendo il codice di prima…';setTimeout(()=>openCamPeer(code),3000)}
+      else{idTries=0;openCamPeer(genCode())}
+    }else $('#camState').textContent='Problema di collegamento ('+e.type+'). Riprovo da solo…';
+  });
+  peer.on('disconnected',()=>setTimeout(()=>{if(peer&&!peer.destroyed&&peer.disconnected)peer.reconnect()},2000));
+  peer.on('connection',c=>{
+    c.on('open',()=>{
+      $('#camState').textContent='✓ Collegata. Lascia il telefono fermo.';
+      const call=peer.call(c.peer,camStream);
+      // keep full resolution (detail matters more than smooth motion), drop frame rate instead
+      const tune=()=>{try{for(const s of call.peerConnection.getSenders()){if(!s.track||s.track.kind!=='video')continue;
+        const p=s.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];
+        p.degradationPreference='maintain-resolution';p.encodings[0].maxBitrate=5000000;p.encodings[0].scaleResolutionDownBy=1;
+        s.setParameters(p).catch(()=>{})}}catch(e){}};
+      setTimeout(tune,500);setTimeout(tune,3000);
+      const tr=camStream.getVideoTracks()[0],caps=tr.getCapabilities?tr.getCapabilities():{},s=tr.getSettings?tr.getSettings():{};
+      if(caps.zoom)c.send({zoom:{min:caps.zoom.min,max:caps.zoom.max,step:caps.zoom.step||0.1,val:s.zoom||caps.zoom.min}});
+    });
+    c.on('data',m=>{if(m&&typeof m.setZoom==='number')camStream.getVideoTracks()[0].applyConstraints({advanced:[{zoom:m.setZoom}]}).catch(()=>{})});
+    c.on('close',()=>$('#camState').textContent='Il telefono che segna si è scollegato. Aspetto che torni…');
+  });
+}
+
+/* scoreboard phone: receives the video and does everything else */
+function setConn(t){$('#conn').hidden=false;$('#conn').textContent=t}
+function retry(code,my){if(my!==gen)return;clearTimeout(retryT);retryT=setTimeout(()=>{if(my===gen)connectCam(code)},4000)}
+function connectCam(code){
+  const my=++gen;
+  try{localStorage.setItem(KEY+'-code',code)}catch(e){}
+  setConn('Mi collego alla telecamera '+code+'…');
+  if(peer)try{peer.destroy()}catch(e){}
+  peer=new Peer();
+  peer.on('open',()=>{
+    if(my!==gen)return;
+    conn=peer.connect(PFX+code,{reliable:true});
+    conn.on('open',()=>{if(my===gen)setConn('✓ Collegato alla telecamera '+code)});
+    conn.on('data',m=>{if(m&&m.zoom){$('#zoomBox').hidden=false;const z=$('#zoom');z.min=m.zoom.min;z.max=m.zoom.max;z.step=m.zoom.step;z.value=m.zoom.val}});
+    conn.on('close',()=>{if(my!==gen)return;setConn('Collegamento perso. Riprovo…');retry(code,my)});
+  });
+  peer.on('call',call=>{call.answer();call.on('stream',s=>{if(my!==gen)return;vid.srcObject=s;vid.play().catch(()=>{});ref=null})});
+  peer.on('error',e=>{if(my!==gen)return;
+    setConn(e.type==='peer-unavailable'?`Non trovo la telecamera ${code}: controlla il codice e che l'altro telefono abbia la pagina aperta. Riprovo…`:'Problema di collegamento ('+e.type+'). Riprovo…');
+    retry(code,my)});
+}
+$('#zoom').addEventListener('change',()=>{if(conn&&conn.open){conn.send({setZoom:+$('#zoom').value});setTimeout(beginCal,800)}});
+{const m=location.hash.match(/^#t-([A-Za-z0-9]{4,6})$/);if(m)chooseRole('ctl',m[1].toUpperCase())}
+
 $('#start').addEventListener('click',async()=>{
   const names=[...$('#names').querySelectorAll('input')].map((el,i)=>el.value.trim()||`Giocatore ${i+1}`);
   try{localStorage.setItem(KEY+'-names',JSON.stringify(names))}catch(e){}
   if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(' ');u.lang='it-IT';speechSynthesis.speak(u)} // unlock voice on iOS
-  if(!(await startCamera()))return;
+  $('#err').textContent='';
+  if(role==='ctl'){
+    const code=$('#codeIn').value.trim().toUpperCase();
+    if(!/^[A-Z0-9]{4,6}$/.test(code)){$('#err').textContent='Scrivi il codice che vedi sul telefono che riprende.';return}
+    if(!window.Peer){$('#err').textContent='Non riesco a caricare il modulo di collegamento: controlla la connessione e ricarica la pagina.';return}
+    connectCam(code);
+    try{wakeLock=await navigator.wakeLock.request('screen')}catch(e){}
+  }else if(!(await startCamera()))return;
   newGame(names);
-  $('#setup').hidden=true;$('#game').hidden=false;
+  showSec('game');
   startTicking();
 });
-$('#calOk').addEventListener('click',()=>{playing=true;ref=null;$('#calBox').hidden=true;setStatus('in attesa del primo tiro');
+$('#calOk').addEventListener('click',()=>{playing=true;ref=null;$('#calBox').hidden=true;$('#game').classList.add('on');window.scrollTo(0,0);setStatus('in attesa del primo tiro');
   speak(G.voice==='pazzo'?`Si comincia! ${G.mode} punti. Primo a tirare: ${G.p[0].name}. Che Dio ci assista.`:`Sistema pronto. Partita a ${G.mode}. Inizia ${G.p[0].name}.`)});
 $('#calRedo').addEventListener('click',beginCal);
 $('#calAgain').addEventListener('click',beginCal);
