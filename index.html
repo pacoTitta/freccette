@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#d0202e">
+<title>Freccette urlanti live</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#121110;--card:#1d1b19;--ink:#f4efe4;--mute:#a49c90;--red:#d0202e;--grn:#0c8a4a;--line:#34302b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:clamp(28px,7vw,44px)}h2{font-size:22px;margin-bottom:8px}
+header{background:var(--red);color:#fff;padding:12px 16px}
+main{max-width:1200px;margin:0 auto;padding:12px}
+button,select,input{font:inherit;font-size:16px;min-height:44px;border-radius:10px}
+button{border:0;background:var(--ink);color:var(--bg);padding:0 14px;font-weight:700;cursor:pointer}
+button.alt{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button.red{background:var(--red);color:#fff}button.grn{background:var(--grn);color:#fff}
+button:disabled{opacity:.4}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #f5b800;outline-offset:2px}
+select,input[type=text]{border:2px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px;width:100%}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:6px}
+.seg button{background:transparent;color:var(--ink);border:2px solid var(--line);padding:0 6px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+#view{width:100%;display:block;border-radius:12px;background:#000;touch-action:manipulation}
+#calTip{font-weight:700;margin:8px 0}
+.players{display:grid;gap:8px}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding:8px 12px;border-radius:12px;border:2px solid var(--line)}
+.pl.on{border-color:var(--red);box-shadow:0 0 0 2px var(--red) inset}
+.pl .big{font-size:44px;grid-row:span 2}
+.pl small{color:var(--mute);font-size:13px}
+.darts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.darts div{border:2px dashed var(--line);border-radius:10px;text-align:center;padding:6px 0;font-weight:800;font-size:22px;min-height:46px}
+.darts div.f{border-style:solid;border-color:var(--ink)}
+#say{min-height:3em;font-weight:700;font-size:18px;padding:10px 12px;border-radius:12px;background:var(--ink);color:var(--bg);margin-bottom:10px}
+#status{font-size:14px;color:var(--mute)}
+#status b{color:var(--ink)}
+.quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+#mini{width:100%;max-width:300px;display:block;margin:8px auto 0;cursor:crosshair}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+input[type=range]{width:100%}
+#log{max-height:200px;overflow:auto;font-size:14px;padding-left:18px;margin:0}
+.mute{color:var(--mute);font-size:14px}
+#err{color:#ff8a8a;font-weight:700}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>Freccette urlanti · live</h1></header>
+<main>
+
+<section id="setup" class="grid">
+  <div class="card">
+    <h2>Nuova partita</h2>
+    <label>Tipo di partita</label>
+    <div class="seg" id="modeSeg"><button data-v="101">101</button><button data-v="301" aria-pressed="true">301</button><button data-v="501">501</button></div>
+    <label for="nPl">Giocatori</label>
+    <select id="nPl"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+    <div id="names" style="display:grid;gap:6px;margin-top:8px"></div>
+    <label>Chiusura</label>
+    <div class="seg" id="outSeg"><button data-v="double" aria-pressed="true">Sul doppio</button><button data-v="single">Libera</button></div>
+    <label>Annunciatore</label>
+    <div class="seg" id="voiceSeg"><button data-v="calmo" aria-pressed="true">Sobria</button><button data-v="pazzo">Fuori di testa</button><button data-v="off">Muto</button></div>
+    <label for="voicePick">Voce</label>
+    <div class="row"><select id="voicePick" style="flex:1"><option value="">Voce italiana del telefono</option></select><button class="alt" id="voiceTest">Prova</button></div>
+  </div>
+  <div class="card">
+    <h2>Telefono</h2>
+    <p class="mute" style="margin:0">Fissa il telefono vicino al bersaglio (su un treppiede o attaccato al muro), un po' di lato o sotto, così il giocatore non copre la vista. Non deve muoversi durante la partita.</p>
+    <label>Dov'è il telefono rispetto al bersaglio?</label>
+    <div class="seg" id="camSeg"><button data-v="below" aria-pressed="true">Sotto</button><button data-v="above">Sopra</button><button data-v="left">A sinistra</button><button data-v="right">A destra</button><button data-v="front">Davanti</button></div>
+    <div class="row" style="margin-top:18px">
+      <button class="red" id="start" style="flex:1">Accendi la fotocamera</button>
+    </div>
+    <p id="err"></p>
+  </div>
+</section>
+
+<section id="game" class="grid" hidden>
+  <div class="card">
+    <canvas id="view"></canvas>
+    <div id="calBox">
+      <p id="calTip"></p>
+      <div class="row"><button class="alt" id="calRedo">Rifai calibrazione</button><button class="grn" id="calOk" hidden>Bersaglio allineato, si gioca</button></div>
+    </div>
+    <p id="status"></p>
+    <details>
+      <summary>Regolazioni rilevamento</summary>
+      <label for="sens">Sensibilità (più a destra = vede cambiamenti più piccoli)</label>
+      <input type="range" id="sens" min="10" max="60" value="30">
+      <label class="row" style="font-weight:400"><input type="checkbox" id="dbg"> Mostra cosa sta cambiando (in rosso)</label>
+      <div class="row" style="margin-top:8px"><button class="alt" id="calAgain">Ricalibra</button><button class="alt" id="resetRef">Il bersaglio è pulito: azzera</button></div>
+    </details>
+  </div>
+  <div>
+    <div id="say">Pronti? Tirate.</div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 id="turnTitle"></h2><span class="mute" id="modeTag"></span></div>
+      <div class="darts" id="darts"><div></div><div></div><div></div></div>
+      <div class="mute" id="hint"></div>
+      <div class="quick">
+        <button class="alt" data-q="0">Fuori</button><button class="alt" data-q="25">25</button><button class="alt" data-q="50">Bull</button><button class="alt" id="undo">Annulla</button>
+      </div>
+      <button id="endTurn" style="width:100%;margin-top:8px">Fine turno</button>
+      <details><summary>Correggi a mano (tocca il bersaglio)</summary><svg id="mini" viewBox="-180 -180 360 360"></svg></details>
+    </div>
+    <div class="players" id="players" style="margin-top:12px"></div>
+    <div class="card" style="margin-top:12px">
+      <h2>Cronaca</h2><ol id="log" reversed></ol>
+      <div class="row" style="margin-top:8px"><button class="alt" id="newGame">Nuova partita</button><button class="alt" id="repeat">Ripeti voce</button></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<video id="vid" playsinline muted hidden></video>
+<canvas id="work" hidden></canvas>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+const R={db:6.35,sb:15.9,ti:99,to:107,di:162,do:170};
+const FOOT={below:[0,420],above:[0,-420],left:[-420,0],right:[420,0],front:[0,0]};
+const KEY='freccette-live-v1';
+let setup={mode:301,out:'double',voice:'calmo',cam:'below'};
+
+/* ===== board math ===== */
+function hit(x,y){
+  const r=Math.hypot(x,y);
+  if(r>R.do)return{k:'M',n:0,v:0};
+  if(r<=R.db)return{k:'DB',n:50,v:50};
+  if(r<=R.sb)return{k:'SB',n:25,v:25};
+  let a=Math.atan2(x,-y);if(a<0)a+=2*Math.PI;
+  const n=ORDER[Math.round(a/(Math.PI/10))%20],m=r>=R.ti&&r<=R.to?3:r>=R.di?2:1;
+  return{k:['','S','D','T'][m],n,v:n*m};
+}
+const label=d=>d.k==='M'?'Fuori':d.k==='DB'?'Bull':d.k==='SB'?'25':d.k==='S'?String(d.n):d.k+d.n;
+const isDouble=d=>d.k==='D'||d.k==='DB';
+
+function solveH(src,dst){
+  const A=[],b=[];
+  for(let i=0;i<4;i++){const[u,v]=src[i],[x,y]=dst[i];
+    A.push([u,v,1,0,0,0,-u*x,-v*x]);b.push(x);A.push([0,0,0,u,v,1,-u*y,-v*y]);b.push(y);}
+  for(let c=0;c<8;c++){
+    let p=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;
+    [A[c],A[p]]=[A[p],A[c]];[b[c],b[p]]=[b[p],b[c]];
+    for(let r=0;r<8;r++)if(r!==c){const f=A[r][c]/A[c][c];for(let k=c;k<8;k++)A[r][k]-=f*A[c][k];b[r]-=f*b[c];}
+  }
+  const h=b.map((v,i)=>v/A[i][i]);h.push(1);return h;
+}
+const ap=(h,u,v)=>{const w=h[6]*u+h[7]*v+h[8];return[(h[0]*u+h[1]*v+h[2])/w,(h[3]*u+h[4]*v+h[5])/w]};
+const CAL_BOARD=[[0,-170],[170,0],[0,170],[-170,0]];
+const CAL_TXT=['Tocca il bordo esterno del doppio in cima, sopra il 20','Ora il bordo esterno del doppio a destra, fuori dal 6','Ora in basso, fuori dal 3','E infine a sinistra, fuori dall\'11'];
+
+/* ===== mini board (manual correction) ===== */
+function arc(r1,r2,a1,a2){const p=(r,a)=>[(r*Math.sin(a)).toFixed(2),(-r*Math.cos(a)).toFixed(2)];
+  const[x1,y1]=p(r2,a1),[x2,y2]=p(r2,a2),[x3,y3]=p(r1,a2),[x4,y4]=p(r1,a1);
+  return`M${x1} ${y1}A${r2} ${r2} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${r1} ${r1} 0 0 0 ${x4} ${y4}Z`}
+{let s='<circle r="180" fill="#111"/>';
+ ORDER.forEach((n,i)=>{const a1=(i-.5)*Math.PI/10,a2=(i+.5)*Math.PI/10,dk=i%2===0,base=dk?'#1a1a1a':'#efe3c4',ring=dk?'#d0202e':'#0c8a4a',a=i*Math.PI/10;
+  s+=`<path d="${arc(R.to,R.di,a1,a2)}" fill="${base}"/><path d="${arc(R.sb,R.ti,a1,a2)}" fill="${base}"/><path d="${arc(R.ti,R.to,a1,a2)}" fill="${ring}"/><path d="${arc(R.di,R.do,a1,a2)}" fill="${ring}"/>`;
+  s+=`<text x="${(175*Math.sin(a)).toFixed(1)}" y="${(-175*Math.cos(a)+4).toFixed(1)}" fill="#fff" font-size="12" font-weight="700" text-anchor="middle">${n}</text>`;});
+ s+=`<circle r="${R.sb}" fill="#0c8a4a"/><circle r="${R.db}" fill="#d0202e"/><g id="miniMarks"></g>`;$('#mini').innerHTML=s;}
+
+/* ===== game state ===== */
+let G=null,hist=[],lastLine='';
+function save(){try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e){}}
+function snap(){hist.push(JSON.stringify(G));if(hist.length>200)hist.shift()}
+function segBind(id,key,num){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  $(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));setup[key]=num?+b.dataset.v:b.dataset.v;});}
+segBind('#modeSeg','mode',1);segBind('#outSeg','out');segBind('#voiceSeg','voice');segBind('#camSeg','cam');
+let savedNames=[];try{savedNames=JSON.parse(localStorage.getItem(KEY+'-names'))||[]}catch(e){}
+function renderNames(){const n=+$('#nPl').value,cur=[...$('#names').querySelectorAll('input')].map(i=>i.value);
+  $('#names').innerHTML=Array.from({length:n},(_,i)=>`<input type="text" aria-label="Nome giocatore ${i+1}" maxlength="16" placeholder="Giocatore ${i+1}">`).join('');
+  $('#names').querySelectorAll('input').forEach((el,i)=>el.value=cur[i]??savedNames[i]??'');}
+$('#nPl').addEventListener('change',renderNames);renderNames();
+
+function newGame(names){
+  G={mode:setup.mode,out:setup.out,voice:setup.voice,cur:0,turn:[],over:false,log:[],
+     p:names.map(n=>({name:n,left:setup.mode,darts:0,scored:0,best:0}))};
+  hist=[];save();render();
+}
+function addDart(d,auto){
+  if(!G||G.over)return;
+  if(G.turn.length>=3)return;
+  snap();
+  const P=G.p[G.cur],after=P.left-G.turn.reduce((s,x)=>s+x.v,0)-d.v;
+  G.turn.push(d);
+  if(auto)say(`${label(d)}!`),speakShort(d);
+  const bust=after<0||(G.out==='double'&&(after===1||(after===0&&!isDouble(d))));
+  if(bust)return finishTurn('bust');
+  if(after===0)return finishTurn('win');
+  if(G.turn.length===3)return finishTurn('ok');
+  save();render();
+}
+function finishTurn(kind){
+  const P=G.p[G.cur],tot=G.turn.reduce((s,x)=>s+x.v,0);
+  P.darts+=kind==='win'?G.turn.length:3;
+  const shown=G.turn.map(label).join(' · ')||'niente';
+  oldBlobs=turnBlobs.concat(oldBlobs).slice(0,6);turnBlobs=[];
+  const nxt=G.p[(G.cur+1)%G.p.length],tail=G.p.length>1?` Tocca a ${nxt.name}.`:'';
+  if(kind==='bust'){G.log.push(`${P.name}: ${shown} → sballato, resta ${P.left}`);
+    speak(G.voice==='pazzo'?pick(LINES.bust).replace('{n}',P.name):`Sballato. Restano ${P.left}.${tail}`);}
+  else{
+    P.left-=tot;P.scored+=tot;P.best=Math.max(P.best,tot);
+    G.log.push(`${P.name}: ${shown} = ${tot}, resta ${P.left}`);
+    if(kind==='win'){G.over=true;save();render();
+      speak(G.voice==='pazzo'?pick(LINES.win).replace('{n}',P.name)+` Ha chiuso in ${P.darts} freccette.`:`Partita. Vince ${P.name}, in ${P.darts} freccette.`);return;}
+    speak(scoreLine(tot,P.name,P.left)+(G.voice==='pazzo'?'':tail));
+  }
+  G.turn=[];G.cur=(G.cur+1)%G.p.length;save();render();
+}
+function undo(){if(!hist.length)return;G=JSON.parse(hist.pop());turnBlobs.pop();save();render();say('Annullato. Facciamo finta di niente.')}
+
+const ALL=[];for(const m of[3,1,2])for(let n=20;n>=1;n--)ALL.push({k:['','S','D','T'][m],n,v:n*m});
+ALL.push({k:'SB',n:25,v:25},{k:'DB',n:50,v:50});
+const FIN=ALL.filter(isDouble).sort((a,b)=>(b.k==='D')-(a.k==='D')||b.v-a.v);
+function checkout(left,n,dbl){
+  if(left<=0)return null;const end=dbl?FIN:ALL;
+  if(n>=1)for(const f of end)if(f.v===left)return[f];
+  if(n>=2)for(const a of ALL)for(const f of end)if(a.v+f.v===left)return[a,f];
+  if(n>=3&&left<=180)for(const a of ALL)for(const b of ALL)for(const f of end)if(a.v+b.v+f.v===left)return[a,b,f];
+  return null;
+}
+function render(){
+  if(!G)return;
+  const P=G.p[G.cur],left=P.left-G.turn.reduce((s,x)=>s+x.v,0);
+  $('#turnTitle').textContent=G.over?`Ha vinto ${G.p[G.cur].name}!`:`Tocca a ${P.name}`;
+  $('#modeTag').textContent=`${G.mode} · ${G.out==='double'?'doppio':'libera'}`;
+  $('#darts').innerHTML=[0,1,2].map(i=>{const d=G.turn[i];return`<div class="${d?'f':''}">${d?label(d):''}</div>`}).join('');
+  const co=G.over?null:checkout(left,3-G.turn.length,G.out==='double');
+  $('#hint').textContent=G.over?'Premi Nuova partita per la rivincita.':co?`Resta ${left} · chiudi con ${co.map(label).join(' – ')}`:`Resta ${left}`;
+  $('#miniMarks').innerHTML=G.turn.filter(d=>d.x!=null).map(d=>`<circle cx="${d.x}" cy="${d.y}" r="6" fill="#f5b800" stroke="#111" stroke-width="2"/>`).join('');
+  $('#players').innerHTML='';
+  G.p.forEach((p,i)=>{const on=i===G.cur&&!G.over,el=document.createElement('div');el.className='pl'+(on?' on':'');
+    const b=document.createElement('b');b.textContent=p.name;const big=document.createElement('span');big.className='big';big.textContent=on?left:p.left;
+    const sm=document.createElement('small');sm.textContent=`Media ${p.darts?(p.scored/p.darts*3).toFixed(1):'–'} · Miglior turno ${p.best}`;
+    el.append(b,big,sm);$('#players').append(el);});
+  $('#log').innerHTML='';G.log.slice(-40).reverse().forEach(t=>{const li=document.createElement('li');li.textContent=t;$('#log').append(li)});
+}
+
+/* ===== voice ===== */
+const LINES={
+  t0:['{p}: zero. Il bersaglio è dall\'altra parte, campione.','{p}: zero punti. Il muro ringrazia per le attenzioni.','Zero! {p}, hai appena colpito tre volte l\'aria. L\'aria ha perso.','{p} fa zero. Persino il gatto si è vergognato.'],
+  t1:['{p}: {s}. Un inizio... diciamo... umile.','{s} punti. Le freccette di {p} chiedono il divorzio.','{p}: {s}. Il pubblico sbadiglia in tre lingue diverse.','{s}. {p}, stai tirando o stai salutando?'],
+  t2:['{p}: {s}! Si sente un timido applauso dal bagno.','{s}! Niente male per uno che tira con gli occhi chiusi.','{p}: {s}. Il bersaglio ha alzato un sopracciglio.','{s} punti! Un piccione fuori dalla finestra annuisce.'],
+  t3:['{s}! Mamma, guarda, {p} sta diventando qualcuno!','{p}: {s}! Un vecchietto al bancone ha smesso di bere per guardare!','{s}! Le freccette di {p} hanno il navigatore satellitare!','{s}! Qualcuno apra una finestra, qui si scalda!'],
+  t4:['{s}! Ehi ehi ehi! {p}, chi ti ha dato il permesso?!','{p}: {s}! Chiamate i vigili del fuoco, questo brucia!','{s}! Le freccette hanno chiesto l\'autografo a {p}!','{s}! Il barista offre da bere a tutti per lo spavento!'],
+  t5:['TON! {s}! {p}, i vicini stanno chiamando la NASA!','{s}!! Il bersaglio sta piangendo di gioia!','CENTO E PASSA! {s}! {p} ha appena firmato un contratto con l\'Universo!','{s}! Fermate tutto! {p} è un fenomeno paranormale!'],
+  t6:['{s}!!! Signore e signori, abbiamo un MOSTRO al lancio! {p}!','{s}!!! Questa l\'hanno vista anche su Marte! {p}, ma sei umano?','{s}!!! Un unicorno è appena entrato nel pub per stringere la mano a {p}!','{s}!!! La gravità ha chiesto scusa a {p}!'],
+  t180:['CENTOOOO... OTTANTAAAAAAA!!! {p}!!! Il bersaglio è esploso! Chiamate l\'esercito, il Papa e la mamma!','CENTO! OTTANTA! {p} ha rotto il pub, la città e probabilmente lo spazio tempo!','CENTOTTANTAAAAA!!! Le campane suonano, i cani ululano, {p} è leggenda!'],
+  bust:['Sballato! {n}, torna a casa e rifletti sulle tue scelte di vita.','Sballato! {n}, la matematica non è un\'opinione. Purtroppo.','Ahia, {n} ha sballato! Il punteggio torna dov\'era, l\'orgoglio no.'],
+  win:['{n} HA VINTO!!! Stappate qualcosa e svenite con dignità!','PARTITA! {n} è il re, l\'imperatore, il sultano delle freccette!','{n} chiude e vince! Gli altri possono piangere in un angolo, con ordine.']
+};
+const spoken=d=>d.k==='T'?`triplo ${d.n}`:d.k==='D'?`doppio ${d.n}`:d.k==='DB'?'bull':d.k==='SB'?'25':d.k==='M'?'fuori':String(d.n);
+function scoreLine(s,p,left){
+  if(G.voice!=='pazzo'){
+    const co=checkout(left,3,G.out==='double');
+    return`${s}. Restano ${left}.`+(co&&left<=170?` Chiusura: ${co.map(spoken).join(', ')}.`:'');
+  }
+  const t=s===180?'t180':s>=140?'t6':s>=100?'t5':s>=60?'t4':s>=45?'t3':s>=26?'t2':s>0?'t1':'t0';
+  return pick(LINES[t]).replace(/\{p\}/g,p).replace(/\{s\}/g,s);
+}
+function say(t){$('#say').textContent=t}
+function utter(text,cancel){
+  if(!G||G.voice==='off'||!window.speechSynthesis)return;
+  const hot=/!!!|CENTO/.test(text),u=new SpeechSynthesisUtterance(text);u.lang='it-IT';
+  const vo=pickedVoice();if(vo)u.voice=vo;
+  if(G.voice==='pazzo'){u.pitch=hot?1.8:0.7+Math.random()*0.9;u.rate=hot?1.3:0.9+Math.random()*0.4}
+  else{u.pitch=1.05;u.rate=1.05}
+  if(cancel)speechSynthesis.cancel();speechSynthesis.speak(u);
+}
+function speak(text){say(text);lastLine=text;utter(text,false)}
+function speakShort(d){utter(spoken(d),true)}
+/* voice picker: Italian voices installed on the device, female-sounding names first */
+let voices=[];
+function pickedVoice(){const n=$('#voicePick').value;return voices.find(v=>v.name===n)||null}
+function fillVoices(){
+  if(!window.speechSynthesis)return;
+  voices=speechSynthesis.getVoices().filter(v=>/^it/i.test(v.lang));
+  const fem=/elsa|isabella|alice|federica|paola|giulia|female|donna|google/i;
+  voices.sort((a,b)=>fem.test(b.name)-fem.test(a.name));
+  let saved='';try{saved=localStorage.getItem(KEY+'-voice')||''}catch(e){}
+  $('#voicePick').innerHTML='<option value="">Voce italiana del telefono</option>';
+  for(const v of voices){const o=document.createElement('option');o.value=v.name;o.textContent=v.name;$('#voicePick').append(o)}
+  if(voices.some(v=>v.name===saved))$('#voicePick').value=saved;else if(voices[0])$('#voicePick').value=voices[0].name;
+}
+if(window.speechSynthesis){fillVoices();speechSynthesis.addEventListener('voiceschanged',fillVoices)}
+$('#voicePick').addEventListener('change',()=>{try{localStorage.setItem(KEY+'-voice',$('#voicePick').value)}catch(e){}});
+$('#voiceTest').addEventListener('click',()=>{const g=G;G=G||{voice:setup.voice};utter(setup.voice==='pazzo'?'CENTOTTANTAAAA! Chiamate l\'esercito!':'Triplo 20. Centoventi. Restano 381.',true);G=g});
+
+/* ===== camera + vision ===== */
+const vid=$('#vid'),view=$('#view'),vctx=view.getContext('2d'),work=$('#work'),wctx=work.getContext('2d',{willReadFrequently:true});
+let pW=0,pH=0,N=0,gray=null,prev=null,ref=null,H=null,Hi=null,maskIdx=null,bx=null,by=null,rpx=100;
+let calPts=[],calibrated=false,playing=false,still=0,moving=false,lastProc=0,dbgMask=null,lastTip=null,lastTipT=0;
+let turnBlobs=[],oldBlobs=[],wakeLock=null;
+
+async function startCamera(){
+  $('#err').textContent='';
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    $('#err').textContent='Questo browser non dà accesso alla fotocamera. Apri la pagina da un indirizzo https:// con Chrome o Safari.';return false;}
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});
+    vid.srcObject=st;await vid.play();
+  }catch(e){$('#err').textContent='Fotocamera non disponibile: '+(e.message||e.name)+'. Controlla di aver dato il permesso.';return false}
+  try{wakeLock=await navigator.wakeLock.request('screen')}catch(e){}
+  return true;
+}
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&wakeLock){try{wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}});
+
+function sizeUp(){
+  const vw=vid.videoWidth,vh=vid.videoHeight;if(!vw)return false;
+  const k=480/Math.max(vw,vh),w=Math.round(vw*k),h=Math.round(vh*k);
+  if(w===pW&&h===pH)return true;
+  pW=w;pH=h;N=w*h;work.width=w;work.height=h;view.width=w*2;view.height=h*2;
+  gray=new Uint8Array(N*3);prev=new Uint8Array(N*3);ref=null;
+  const saved=loadCal();if(saved)applyCal(saved);else beginCal();
+  return true;
+}
+function loadCal(){try{const c=JSON.parse(localStorage.getItem(KEY+'-cal'));return c&&c.w===pW&&c.h===pH?c.pts:null}catch(e){return null}}
+function beginCal(){calPts=[];calibrated=false;H=Hi=null;maskIdx=null;playing=false;$('#calBox').hidden=false;$('#calOk').hidden=true;$('#calTip').textContent=CAL_TXT[0];}
+function applyCal(pts){
+  calPts=pts;H=solveH(pts,CAL_BOARD);Hi=solveH(CAL_BOARD,pts);
+  bx=new Float32Array(N);by=new Float32Array(N);const idx=[];
+  for(let y=0;y<pH;y++)for(let x=0;x<pW;x++){const i=y*pW+x,[u,v]=ap(H,x,y);bx[i]=u;by[i]=v;if(Math.hypot(u,v)<185)idx.push(i)}
+  maskIdx=Int32Array.from(idx);
+  rpx=Math.hypot(pts[0][0]-pts[2][0],pts[0][1]-pts[2][1])/2;
+  calibrated=true;ref=null;
+  try{localStorage.setItem(KEY+'-cal',JSON.stringify({w:pW,h:pH,pts}))}catch(e){}
+  $('#calTip').textContent='Controlla: gli anelli disegnati devono stare sopra quelli veri. Se combaciano, si gioca.';
+  $('#calOk').hidden=false;$('#calBox').hidden=false;
+}
+view.addEventListener('click',e=>{
+  if(calibrated||!pW)return;
+  const r=view.getBoundingClientRect();
+  calPts.push([(e.clientX-r.left)/r.width*pW,(e.clientY-r.top)/r.height*pH]);
+  if(calPts.length<4)$('#calTip').textContent=CAL_TXT[calPts.length];else applyCal(calPts);
+});
+
+const cdiff=(a,b,i)=>{const k=i*3;return Math.max(Math.abs(a[k]-b[k]),Math.abs(a[k+1]-b[k+1]),Math.abs(a[k+2]-b[k+2]))};
+const sensThr=()=>70-(+$('#sens').value); // slider 10..60 -> threshold 60..10
+function process(){
+  wctx.drawImage(vid,0,0,pW,pH);
+  const d=wctx.getImageData(0,0,pW,pH).data;
+  for(let i=0,j=0,k=0;i<N;i++,j+=4,k+=3){gray[k]=d[j];gray[k+1]=d[j+1];gray[k+2]=d[j+2]}
+  if(!calibrated||!playing){prev.set(gray);return}
+  if(!ref){ref=gray.slice();prev.set(gray);return}
+  const thr=sensThr(),minA=Math.max(10,rpx*rpx*0.0018);
+  let motion=0;for(const i of maskIdx)if(cdiff(gray,prev,i)>thr)motion++;
+  prev.set(gray);
+  if(motion>minA*0.5){moving=true;still=0;setStatus('movimento…');return}
+  if(!moving)return;
+  if(++still<4)return;
+  moving=false;still=0;
+  analyse(thr,minA);
+}
+function analyse(thr,minA){
+  const on=new Uint8Array(N);let cnt=0;
+  for(const i of maskIdx)if(cdiff(gray,ref,i)>thr){on[i]=1;cnt++}
+  dbgMask=on;
+  if(cnt>maskIdx.length*0.2){ref=gray.slice();setStatus('qualcosa copriva il bersaglio: riferimento aggiornato');return}
+  if(cnt<minA){setStatus('nessuna freccetta nuova');return}
+  // dilate then label
+  const dil=new Uint8Array(N);
+  for(let y=1;y<pH-1;y++)for(let x=1;x<pW-1;x++){const i=y*pW+x;if(on[i])for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)dil[i+a*pW+b]=1}
+  const lab=new Int32Array(N),comps=[];let id=0;
+  for(let s=0;s<N;s++){
+    if(!dil[s]||lab[s])continue;id++;const px=[],st=[s];lab[s]=id;let x0=pW,x1=0,y0=pH,y1=0;
+    while(st.length){const i=st.pop();const x=i%pW,y=(i/pW)|0;if(on[i]){px.push(i);if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+      for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const xx=x+b,yy=y+a;if(xx<0||yy<0||xx>=pW||yy>=pH)continue;const k=yy*pW+xx;if(dil[k]&&!lab[k]){lab[k]=id;st.push(k)}}}
+    if(px.length>=3)comps.push({px,x0,x1,y0,y1});
+  }
+  // a dart often shows as separate pieces (flight, thin shaft, tip): join pieces close to the biggest one
+  comps.sort((a,b)=>b.px.length-a.px.length);
+  let best=null;
+  if(comps.length){const m=comps[0],D=rpx*0.35;best=[];
+    for(const c of comps){const gx=Math.max(0,c.x0-m.x1,m.x0-c.x1),gy=Math.max(0,c.y0-m.y1,m.y0-c.y1);if(Math.hypot(gx,gy)<=D)best.push(...c.px)}}
+  // removal: a known dart's pixels have gone back to the colours from before it landed
+  const gone=turnBlobs.concat(oldBlobs).filter(ob=>{let back=0,chg=0;
+    for(let j=0;j<ob.idx.length;j++){const i=ob.idx[j];if(!on[i])continue;chg++;
+      const k=i*3,c=ob.col;if(Math.max(Math.abs(gray[k]-c[j*3]),Math.abs(gray[k+1]-c[j*3+1]),Math.abs(gray[k+2]-c[j*3+2]))<=thr)back++}
+    return chg>ob.idx.length*0.4&&back>chg*0.6});
+  if(gone.length){
+    ref=gray.slice();
+    oldBlobs=oldBlobs.filter(b=>!gone.includes(b));
+    const fromTurn=turnBlobs.some(b=>gone.includes(b));turnBlobs=turnBlobs.filter(b=>!gone.includes(b));
+    setStatus(gone.length>1?'freccette tolte dal bersaglio':'freccetta tolta dal bersaglio');
+    if(fromTurn&&G&&!G.over&&G.turn.length){snap();finishTurn('ok')}
+    return;
+  }
+  const before=ref;ref=gray.slice();
+  if(!best||best.length<minA){setStatus('cambiamento troppo piccolo, ignorato');return}
+  const blob={idx:Int32Array.from(best),col:new Uint8Array(best.length*3)};
+  best.forEach((i,j)=>{blob.col[j*3]=before[i*3];blob.col[j*3+1]=before[i*3+1];blob.col[j*3+2]=before[i*3+2]});
+  if(!G||G.over)return;
+  if(G.turn.length>=3){setStatus('turno già completo: togli le freccette');return}
+  // tip = pixels nearest to camera foot (board coords)
+  const[fx,fy]=FOOT[setup.cam];
+  const arr=best.map(i=>[Math.hypot(bx[i]-fx,by[i]-fy),i]).sort((a,b)=>a[0]-b[0]);
+  const k=Math.max(2,Math.round(arr.length*0.05));let sx=0,sy=0;
+  for(let j=0;j<k;j++){sx+=bx[arr[j][1]];sy+=by[arr[j][1]]}
+  const tx=sx/k,ty=sy/k,dart=hit(tx,ty);dart.x=+tx.toFixed(1);dart.y=+ty.toFixed(1);
+  lastTip=[tx,ty];lastTipT=performance.now();
+  turnBlobs.push(blob);
+  setStatus(`freccetta vista: <b>${label(dart)}</b>`);
+  addDart(dart,true);
+}
+function setStatus(t){$('#status').innerHTML=`Rilevamento: ${t}`}
+
+function drawOverlay(){
+  if(!pW)return;
+  vctx.drawImage(vid,0,0,view.width,view.height);
+  const S=2;
+  if(dbgMask&&$('#dbg').checked){const im=vctx.getImageData(0,0,view.width,view.height),q=im.data;
+    for(let i=0;i<N;i++)if(dbgMask[i]){const x=i%pW,y=(i/pW)|0;for(let a=0;a<2;a++)for(let b=0;b<2;b++){const j=((y*2+a)*view.width+x*2+b)*4;q[j]=255;q[j+1]=0;q[j+2]=0}}
+    vctx.putImageData(im,0,0);}
+  vctx.lineWidth=2;
+  if(Hi){
+    vctx.strokeStyle='rgba(245,184,0,.85)';
+    for(const r of[R.db,R.sb,R.ti,R.to,R.di,R.do]){vctx.beginPath();for(let a=0;a<=72;a++){const t=a/72*2*Math.PI,[u,v]=ap(Hi,r*Math.sin(t),-r*Math.cos(t));a?vctx.lineTo(u*S,v*S):vctx.moveTo(u*S,v*S)}vctx.stroke()}
+    vctx.beginPath();for(let i=0;i<20;i++){const t=(i+.5)*Math.PI/10,[u1,v1]=ap(Hi,R.sb*Math.sin(t),-R.sb*Math.cos(t)),[u2,v2]=ap(Hi,R.do*Math.sin(t),-R.do*Math.cos(t));vctx.moveTo(u1*S,v1*S);vctx.lineTo(u2*S,v2*S)}vctx.stroke();
+    if(G)for(const d of G.turn)if(d.x!=null){const[u,v]=ap(Hi,d.x,d.y);vctx.fillStyle='#f5b800';vctx.beginPath();vctx.arc(u*S,v*S,7,0,7);vctx.fill();vctx.strokeStyle='#111';vctx.stroke()}
+  }
+  vctx.fillStyle='#f5b800';for(const[u,v]of calibrated?[]:calPts){vctx.beginPath();vctx.arc(u*S,v*S,7,0,7);vctx.fill()}
+}
+function loop(){if(pW)drawOverlay();requestAnimationFrame(loop)}
+let ticking=false;
+function startTicking(){if(ticking)return;ticking=true;setInterval(()=>{try{if(sizeUp())process()}catch(e){setStatus('errore: '+e.message)}},100);requestAnimationFrame(loop)}
+
+/* ===== wiring ===== */
+$('#start').addEventListener('click',async()=>{
+  const names=[...$('#names').querySelectorAll('input')].map((el,i)=>el.value.trim()||`Giocatore ${i+1}`);
+  try{localStorage.setItem(KEY+'-names',JSON.stringify(names))}catch(e){}
+  if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(' ');u.lang='it-IT';speechSynthesis.speak(u)} // unlock voice on iOS
+  if(!(await startCamera()))return;
+  newGame(names);
+  $('#setup').hidden=true;$('#game').hidden=false;
+  startTicking();
+});
+$('#calOk').addEventListener('click',()=>{playing=true;ref=null;$('#calBox').hidden=true;setStatus('in attesa del primo tiro');
+  speak(G.voice==='pazzo'?`Si comincia! ${G.mode} punti. Primo a tirare: ${G.p[0].name}. Che Dio ci assista.`:`Sistema pronto. Partita a ${G.mode}. Inizia ${G.p[0].name}.`)});
+$('#calRedo').addEventListener('click',beginCal);
+$('#calAgain').addEventListener('click',beginCal);
+$('#resetRef').addEventListener('click',()=>{ref=null;turnBlobs=[];oldBlobs=[];setStatus('riferimento azzerato')});
+$('#mini').addEventListener('click',e=>{const svg=$('#mini'),pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
+  const p=pt.matrixTransform(svg.getScreenCTM().inverse()),d=hit(p.x,p.y);d.x=+p.x.toFixed(1);d.y=+p.y.toFixed(1);addDart(d)});
+document.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('click',()=>{const q=+b.dataset.q;
+  addDart(q===50?{k:'DB',n:50,v:50}:q===25?{k:'SB',n:25,v:25}:{k:'M',n:0,v:0})}));
+$('#undo').addEventListener('click',undo);
+$('#endTurn').addEventListener('click',()=>{if(G&&!G.over){snap();finishTurn('ok')}});
+$('#repeat').addEventListener('click',()=>lastLine&&speak(lastLine));
+$('#newGame').addEventListener('click',()=>{if(!G)return;const names=G.p.map(p=>p.name);names.push(names.shift());newGame(names);
+  turnBlobs=[];speak(`Rivincita! Comincia ${names[0]}.`)});
+}
+</script>
+</body>
+</html>
